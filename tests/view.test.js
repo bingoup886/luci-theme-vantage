@@ -4982,3 +4982,35 @@ test('port topology mounts AP groups, ignores conflicting claims, and restores e
 	assert.equal(otherPort.el.find('vt-port-ap-heading').length, 0);
 	assert.ok(otherPort.rows.textContent.includes(client.name));
 }));
+
+test('device topology mounts each MAC once, highlights by port, and keeps devices after AP reports disappear', () => withFakeDom(() => {
+	const self = hero(apModel(null));
+	self.pathForm = 'devices';
+	const a = { mac: '00:00:5e:00:53:fb', name: 'AP', port: 'eth3' };
+	const c = { mac: '00:00:5e:00:53:fc', name: 'Client', port: 'eth3' };
+	const p = { mac: '00:00:5e:00:53:fd', name: 'Other', port: 'eth1' };
+	self.m.wiredHosts = [a, c, p];
+	self.m.clients = [c, { mac: '00:00:5e:00:53:fe', name: 'Wireless' }];
+	self.apReports = [{ at: Date.now() / 1000, ap: a.mac, clients: [c.mac, p.mac] }];
+	self.buildHeroNodes(self.heroKey());
+	self.updateHero();
+	const path = self.el.path;
+	assert.equal(path.find('vt-device-card').length, 4);
+	assert.equal(path.find('vt-device-children').length, 1);
+	assert.ok(path.find('vt-device-children')[0].textContent.includes('Client'));
+	assert.ok(!path.find('vt-device-children')[0].textContent.includes('Other'));
+	assert.ok(path.textContent.includes('Unknown port'));
+	const picker = port => path.find('vt-device-ports')[0].children.find(b => b.textContent === port);
+	assert.notEqual(picker('eth1').getAttribute('class'), picker('eth3').getAttribute('class'));
+	picker('eth3').on.click();
+	assert.equal(path.find('vt-device-match').length, 2);
+	assert.equal(picker('eth3').getAttribute('aria-pressed'), 'true');
+	assert.equal(path.find('vt-device-card').length, 4);
+	picker('eth3').on.click();
+	assert.equal(path.find('vt-device-match').length, 0);
+
+	self.apReports = [];
+	self.updateHero();
+	assert.equal(path.find('vt-device-card').length, 4);
+	assert.equal(path.find('vt-device-children').length, 0);
+}));

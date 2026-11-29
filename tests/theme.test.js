@@ -754,8 +754,8 @@ test('Customize: the theme, the template and the dashboard keep the same chart s
 	const app = fs.readFileSync(path.join(__dirname, '..', 'luci-app-vantage/htdocs/luci-static/resources/view/vantage/overview.js'), 'utf8');
 	const paths = new Function('return ' + /const VIEW_PATHS = (\[[^\]]*\]);/.exec(src)[1])();
 	assert.deepEqual(paths, new Function('return ' + /^var PATH_FORMS = (\[[^\]]*\]);/m.exec(app)[1])());
-	assert.deepEqual(paths, [ 'full', 'compact' ]);
-	assert.ok(header.includes("const look_path = look('path', [ 'full', 'compact' ]);"));
+	assert.deepEqual(paths, [ 'devices', 'full', 'compact' ]);
+	assert.ok(header.includes("const look_path = look('path', [ 'devices', 'full', 'compact' ]);"));
 	assert.ok(header.includes('data-vt-look-path="{{ look_path }}"'), 'handed to the page as the chart style is');
 	assert.match(app, /lookAttr\('data-vt-look-path'\)/, 'and read there');
 	/* the theme writes a form it knows and nothing else under that name */
@@ -812,7 +812,7 @@ test('Appearance: the theme\'s rpcd group writes config vantage_theme only, whic
 	assert.deepEqual(Object.keys(g).sort(), [ 'description', 'write' ]);
 	const conf = fs.readFileSync(path.join(T, 'root/etc/config/vantage_theme'), 'utf8');
 	assert.deepEqual(conf.split('\n').filter(l => l.trim() && !/^\s*#/.test(l)), [ "config appearance 'appearance'" ], 'one section, nothing set');
-	assert.match(conf, /# network path \(option path: full, or compact with one line per node\)/, 'the comment names what Customize saves');
+	assert.match(conf, /# network path \(option path: devices, full, or compact with one line per node\)/, 'the comment names what Customize saves');
 	/* the packaged copy that opkg and apk put beside a saved file at every
 	   upgrade goes at install: two literal paths, and nothing else is removed */
 	const defaults = fs.readFileSync(path.join(T, 'root/etc/uci-defaults/30_luci-theme-vantage'), 'utf8');

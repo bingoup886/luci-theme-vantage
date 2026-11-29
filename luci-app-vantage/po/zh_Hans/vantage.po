@@ -4071,3 +4071,12 @@ msgstr "−%d 分钟"
 #~ "survey：经 nl80211 读取的信道勘测），以及与此设备配对的接入点通过 SSH 上报"
 #~ "的内容（vantage.collector report：其 SSID、站点和有线主机；收集服务由可选"
 #~ "的 luci-app-vantage-aps 提供，仅在已配对接入点时运行）"
+
+msgid "Device topology"
+msgstr "设备拓扑"
+
+msgid "All devices"
+msgstr "全部设备"
+
+msgid "Unknown port"
+msgstr "端口未知"

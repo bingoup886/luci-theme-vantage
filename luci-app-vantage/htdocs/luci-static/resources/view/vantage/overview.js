@@ -975,12 +975,9 @@ function writeChartStyle(v) {
 	} catch (e) {}
 }
 
-/* The network path's form, picked under Customize beside the chart
-   style (#157): full, its cards as always (the default), or compact,
-   every node of its branches one line. Kept as the chart style is:
-   this browser's copy of it and the router's */
+/* The device topology and the two port layouts share the dashboard's saved appearance. */
 var PATH_KEY = 'vantage.path.v1';
-var PATH_FORMS = [ 'full', 'compact' ];
+var PATH_FORMS = [ 'devices', 'full', 'compact' ];
 
 /* the pick in force, as series.chartPick decides the chart style's: the
    router's first for a login that may save there, for any other only
@@ -2622,6 +2619,7 @@ return view.extend({
 	/* the network path's form, picked beside the chart style */
 	buildPathPick: function() {
 		var self = this, names = {
+			'devices': _('Device topology'),
 			'full': _('Full', 'vantage'),
 			'compact': _('Compact, one line each')
 		};
@@ -3206,6 +3204,7 @@ return view.extend({
 	heroKey: function() {
 		/* an SSID node by its interface, 's:' before it: never the wired node's 'w' */
 		var m = this.m, aps = this.aps().map(function(a) { return a.id + (a.parent ? '<' + a.parent.id : '') + '=' + a.nodes.map(function(n) { return 's:' + n.id; }).concat(a.wired ? [ 'w' ] : []).join(','); }).join(';');
+		if (this.pathForm === 'devices') return 'devices\n' + this.extraLines().map(function(x) { return x.iface; }).join(',');
 		var tail = (this.pathForm === 'compact' ? '\ncompact' : '') + '\nwired=' + this.wiredPorts().join(',') + '\nlines=' + this.extraLines().map(function(x) { return x.iface; }).join(',') + (aps ? '\naps=' + aps : '');
 		if (m.wired) return 'w\n' + m.networks.filter(function(n) { return n.up; }).slice(0, 8).map(function(n) { return n.name; }).join('\n') + tail;
 		return 'r\n' + m.radios.map(function(r) {
@@ -3400,7 +3399,9 @@ return view.extend({
 		   siblings, wired from the gateway, this device's node at the top */
 		var mesh = this.aps().length > 0, sib = mesh && !(m.uplink && m.uplink.isWan);
 		h.compact = this.pathForm === 'compact';
-		setClass(path, 'vt-path' + (extra.length ? ' vt-path-lines' : '') + (mesh ? ' vt-path-mesh' : '') + (sib ? ' vt-path-sib' : '') + (h.compact ? ' vt-path-compact' : ''));
+		h.deviceMode = this.pathForm === 'devices';
+		if (h.deviceMode) { mesh = false; sib = false; }
+		setClass(path, 'vt-path' + (extra.length ? ' vt-path-lines' : '') + (mesh ? ' vt-path-mesh' : '') + (sib ? ' vt-path-sib' : '') + (h.compact ? ' vt-path-compact' : '') + (h.deviceMode ? ' vt-path-devices' : ''));
 
 		h.dnVal = E('b'); h.dnUnit = E('small'); h.upVal = E('b'); h.upUnit = E('small'); h.linkMeta = span('vt-link-meta');
 		/* a full-tunnel VPN over the line: named on the link it runs through */
@@ -3424,7 +3425,13 @@ return view.extend({
 		h.branches = E('div', { 'class': 'vt-branches' });
 		h.watch = [ path, h.gw, h.link, h.ap, h.branches ];
 		h.lines.forEach(function(ln) { h.watch.push(ln.el); });
-		if (m.wired) {
+		if (h.deviceMode) {
+			h.devicePorts = E('div', { 'class': 'vt-device-ports', 'aria-label': _('Ports') });
+			h.deviceList = E('ul', { 'class': 'vt-device-list' });
+			h.branches.appendChild(h.devicePorts);
+			h.branches.appendChild(h.deviceList);
+		}
+		else if (m.wired) {
 			m.networks.filter(function(n) { return n.up; }).slice(0, 8).forEach(function(n) {
 				var b = { id: n.name, ssids: [], kicker: span('vt-node-kicker'), title: span('vt-node-title'), addr: span('vt-node-sub vt-mono'), sub: span('vt-node-sub vt-tn') };
 				b.el = E('a', { 'class': 'vt-node vt-node-radio vt-node-net', 'href': L.url.apply(L, insight.PAGES.network) }, [
@@ -3460,7 +3467,7 @@ return view.extend({
 		}
 		/* wired hosts downstream: one branch beside the radios or the
 		   networks, a node per port; its id is no interface's name */
-		var ports = this.wiredPorts();
+		var ports = h.deviceMode ? [] : this.wiredPorts();
 		if (ports.length) {
 			var wb = { id: ':wired', wired: true, ssids: [], title: span('vt-node-title vt-tn'), sub: span('vt-node-sub vt-tn') };
 			wb.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-radio', 'click': function() { self.showWired(null); } }, [
@@ -3481,7 +3488,7 @@ return view.extend({
 		/* the paired access points: a branch each, a node per SSID and one
 		   for the wired hosts behind it, each opening the Clients list on
 		   that access point; one not reporting has none of them */
-		this.aps().forEach(function(a) {
+		(h.deviceMode ? [] : this.aps()).forEach(function(a) {
 			var ab = { id: ':ap:' + a.id, ap: true, apId: a.id, under: a.parent ? a.parent.id : null, ssids: [], kicker: span('vt-node-kicker'), title: span('vt-node-title'), addr: span('vt-node-sub vt-mono'),
 				up: span('vt-node-sub'), sub: span('vt-node-sub vt-tn'), rateEl: span('vt-node-sub vt-tn') };
 			ab.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-peer', 'click': function() { self.showAp(a.id); } }, [
@@ -3600,6 +3607,11 @@ return view.extend({
 			ln.rate = r ? r.rx + r.tx : 0;
 		});
 
+		if (h.deviceMode === true) {
+			this.updateDeviceTopology(h);
+			return;
+		}
+
 		if (m.wired) {
 			var nets = Object.create(null);
 			m.networks.forEach(function(n) { if (n.up && !nets[n.name]) nets[n.name] = n; });
@@ -3671,14 +3683,7 @@ return view.extend({
 		});
 	},
 
-	/* the Wired branch of the path: its hosts, and per port the one host
-	   with its link speed or how many share the port, and the port's
-	   traffic: all of its hosts' together, never split between them. A
-	   host behind a paired access point is counted in that one's branch,
-	   not here; the access point itself goes by its pairing name */
-	updateWiredBranch: function(b) {
-		var st = this.st, hosts = (this.m.wiredHosts || []).filter(function(c) { return !c.behind; }), n = 0, rx = 0, tx = 0, seen = false;
-		var apHosts = this.m.apHosts || {};
+	reportedApOwners: function(hosts, apHosts) {
 		var now = Date.now() / 1000, reports = new Map(), byMac = new Map();
 		hosts.forEach(function(h) { byMac.set(h.mac, h); });
 		(this.apReports || []).forEach(function(report) {
@@ -3698,6 +3703,131 @@ return view.extend({
 				owners.set(client, owners.has(client) ? null : mac);
 			});
 		});
+
+		return owners;
+	},
+
+	updateDeviceTopology: function(h) {
+		var self = this, m = this.m, devices = new Map(), paired = new Map();
+		var hosts = (m.wiredHosts || []).filter(function(c) { return !c.gateway; });
+		var apHosts = m.apHosts || {};
+		var owners = this.reportedApOwners(hosts.filter(function(c) { return !c.behind; }), apHosts);
+		this.aps().forEach(function(a) { if (a.mac) paired.set(a.id, a); });
+		function add(c, offline) {
+			var mac = names.normMac(c.mac);
+			if (!mac) return;
+			var relation = c.ap || (c.behind && !c.behind.also ? c.behind : null);
+			var ap = relation ? paired.get(relation.id) : null;
+			var parent = offline ? null : ap && ap.state === 'ok' && !(relation.also && relation.also.length) ? names.normMac(ap.mac) : owners.get(mac);
+			var port = offline ? '' : c.port || (ap && apHosts[ap.mac] ? apHosts[ap.mac].port : '') || '';
+			var old = devices.get(mac);
+			if (!old) devices.set(mac, { mac: mac, name: c.name || mac, port: port, parent: parent || null, offline: offline, source: ap ? ap.id : null });
+			else if (!offline) {
+				if (!old.port && port) Object.assign(old, { port: port });
+				if (!old.parent && parent) old.parent = parent;
+				if (!old.source && ap) old.source = ap.id;
+			}
+		}
+		hosts.forEach(function(c) { add(c, false); });
+		(m.clients || []).forEach(function(c) { add(c, false); });
+		paired.forEach(function(a) {
+			var mac = names.normMac(a.mac), d = devices.get(mac);
+			if (!mac) return;
+			if (!d) {
+				d = { mac: mac, name: a.name || mac, port: apHosts[mac] ? apHosts[mac].port : '', parent: null, offline: a.state !== 'ok', apId: a.id };
+				devices.set(mac, d);
+			}
+			if (a.state === 'ok' && a.parent && paired.has(a.parent.id)) d.parent = names.normMac(paired.get(a.parent.id).mac);
+		});
+		(m.offline || []).forEach(function(c) { add(c, true); });
+
+		/* Keep the last observed clients from paired APs that stopped reporting. */
+		var recent = this.deviceApClients || new Map(), remembered = new Map();
+		recent.forEach(function(d, mac) {
+			var source = paired.get(d.source);
+			if (!source || source.state === 'ok' || devices.has(mac)) return;
+			var offline = Object.assign({}, d, { port: '', parent: null, offline: true, unavailable: true });
+			devices.set(mac, offline);
+			remembered.set(mac, offline);
+		});
+		devices.forEach(function(d) { if (d.source && !d.offline) remembered.set(d.mac, d); });
+		this.deviceApClients = remembered;
+
+
+		var rows = Array.from(devices.values()).sort(function(a, b) {
+			return a.name.localeCompare(b.name) || a.mac.localeCompare(b.mac);
+		});
+		var branches = new Map(), roots = [];
+		rows.forEach(function(d) {
+			var parent = devices.get(d.parent);
+			var visited = new Set([ d.mac ]);
+			for (var ancestor = parent; ancestor; ancestor = devices.get(ancestor.parent)) {
+				if (visited.has(ancestor.mac)) { parent = null; break; }
+				visited.add(ancestor.mac);
+			}
+			if (!parent || parent.offline) { roots.push(d); return; }
+			if (!branches.has(parent.mac)) branches.set(parent.mac, []);
+			branches.get(parent.mac).push(d);
+		});
+
+		var ports = Array.from(new Set(rows.map(function(d) { return d.port; }).filter(Boolean))).sort();
+		if (ports.indexOf(this.devicePort) < 0) this.devicePort = null;
+		var sig = JSON.stringify(rows);
+		if (h.deviceSig === sig) return;
+		h.deviceSig = sig;
+		h.deviceCards = [];
+		h.portButtons = [];
+		function tone(port) {
+			if (!port) return ' vt-device-port-unknown';
+			var value = 0;
+			for (var i = 0; i < port.length; i++) value = (Math.imul(value, 31) + port.charCodeAt(i)) >>> 0;
+			return ' vt-device-port-' + value % 6;
+		}
+		function pick(port) {
+			self.devicePort = self.devicePort === port ? null : port;
+			self.highlightDevicePort(h);
+		}
+		function portButton(port, label) {
+			var button = E('button', { type: 'button', class: 'vt-device-port' + tone(port),
+				'aria-pressed': 'false', click: function() { pick(port); } }, [ label ]);
+			h.portButtons.push({ el: button, port: port });
+			return button;
+		}
+		function card(d) {
+			var info = d.unavailable || d.apId ?
+				E('span', { class: 'vt-device-name', title: d.mac }, [ d.name ]) :
+				E('button', { type: 'button', class: 'vt-device-name', title: d.mac,
+					click: function() { self.openDrawer('client', d.mac); } }, [ d.name ]);
+			var badge = d.port ? portButton(d.port, d.port) :
+				E('span', { class: 'vt-device-port vt-device-port-unknown' }, [ d.offline ? _('Offline') : _('Unknown port') ]);
+			var row = E('div', { class: 'vt-device-card' }, [ info, badge ]);
+			h.deviceCards.push({ el: row, port: d.port });
+			var children = branches.get(d.mac);
+			return E('li', {}, children ? [ row, E('ul', { class: 'vt-device-children' }, children.map(card)) ] : [ row ]);
+		}
+		dom.content(h.devicePorts, [ portButton(null, _('All devices')) ].concat(ports.map(function(port) { return portButton(port, port); })));
+		dom.content(h.deviceList, roots.map(card));
+		this.highlightDevicePort(h);
+	},
+
+	highlightDevicePort: function(h) {
+		var port = this.devicePort || null;
+		h.portButtons.forEach(function(b) { b.el.setAttribute('aria-pressed', String(b.port === port)); });
+		h.deviceCards.forEach(function(c) {
+			setClass(c.el, 'vt-device-card' + (port && c.port === port ? ' vt-device-match' : ''));
+		});
+	},
+
+	/* the Wired branch of the path: its hosts, and per port the one host
+	   with its link speed or how many share the port, and the port's
+	   traffic: all of its hosts' together, never split between them. A
+	   host behind a paired access point is counted in that one's branch,
+	   not here; the access point itself goes by its pairing name */
+	updateWiredBranch: function(b) {
+		var st = this.st, hosts = (this.m.wiredHosts || []).filter(function(c) { return !c.behind; }), n = 0, rx = 0, tx = 0, seen = false;
+		var apHosts = this.m.apHosts || {};
+		var owners = this.reportedApOwners(hosts, apHosts);
+		var byMac = new Map(hosts.map(function(h) { return [ h.mac, h ]; }));
 
 		b.ssids.forEach(function(sn) {
 			var on = hosts.filter(function(c) { return c.port === sn.port; }), r = st.devRates[sn.port], one = on.length === 1 ? on[0] : null;

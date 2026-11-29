@@ -1876,3 +1876,46 @@ html[data-darkmode="true"] .vt-app {
 .vt-app.vt-low .vt-flow-on { opacity: .8; }
 .vt-app.vt-low .vt-flow-3.vt-flow-on { stroke-width: 3; }
 .vt-app.vt-low .vt-flows { display: none; }
+
+.vt-app .vt-path-devices > .vt-branches {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-start;
+	gap: 12px;
+	padding: 4px 0 4px 12px;
+}
+.vt-app .vt-device-ports { display: flex; flex-wrap: wrap; gap: 6px; position: relative; }
+.vt-app .vt-device-list, .vt-app .vt-device-children { list-style: none; padding: 0; margin: 0; min-width: 0; }
+.vt-app .vt-device-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 6px; align-items: start; }
+.vt-app .vt-device-children { margin: 4px 0 4px 10px; padding-inline-start: 12px; border-inline-start: 1px solid var(--vt-accent-line); }
+.vt-app .vt-device-children > li { position: relative; margin-block: 4px; }
+.vt-app .vt-device-children > li::before {
+	content: ""; position: absolute; inset-inline-start: -12px; top: 17px;
+	width: 12px; border-top: 1px solid var(--vt-accent-line);
+}
+.vt-app .vt-device-card {
+	position: relative; display: flex; align-items: center; gap: 6px;
+	min-height: 32px; min-width: 0; padding: 3px 6px;
+	border: 1px solid var(--vt-line); border-radius: 6px; background: var(--vt-surface-2);
+}
+.vt-app .vt-device-card.vt-device-match { border-color: var(--vt-accent-line); background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
+.vt-app .vt-device-name {
+	flex: 1 1 auto; min-width: 0; padding: 2px 0; border: 0; background: transparent;
+	color: inherit; font: inherit; text-align: start; overflow-wrap: anywhere;
+}
+.vt-app button.vt-device-name:hover { text-decoration: underline; }
+.vt-app .vt-device-port {
+	--vt-port-color: var(--vt-text-3);
+	flex: 0 0 auto; max-width: 50%; overflow-wrap: anywhere; padding: 2px 5px;
+	border: 1px solid color-mix(in oklab, var(--vt-port-color) 65%, var(--vt-line));
+	border-radius: 5px; background: var(--vt-surface-2); color: var(--vt-text);
+	font: inherit; font-size: var(--vt-fs-sm);
+}
+.vt-app .vt-device-ports .vt-device-port { max-width: 100%; }
+.vt-app button.vt-device-port[aria-pressed="true"] { outline: 2px solid var(--vt-port-color); outline-offset: 1px; }
+.vt-app .vt-device-port-0 { --vt-port-color: #849b48; }
+.vt-app .vt-device-port-1 { --vt-port-color: #888ce2; }
+.vt-app .vt-device-port-2 { --vt-port-color: #d37891; }
+.vt-app .vt-device-port-3 { --vt-port-color: #48a9a6; }
+.vt-app .vt-device-port-4 { --vt-port-color: #cc9c43; }
+.vt-app .vt-device-port-5 { --vt-port-color: #679cd6; }

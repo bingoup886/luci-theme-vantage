@@ -31,7 +31,7 @@
 	   it. A layout passes only in the form vantage.layout reads,
 	   'wide=hero:0:4 chart:0:2:h;mid=default' */
 	const look_chart = look('chart', [ 'overlay', 'log', 'mirror', 'mirror-split', 'lanes' ]);
-	const look_path = look('path', [ 'full', 'compact' ]);
+	const look_path = look('path', [ 'devices', 'full', 'compact' ]);
 	const look_layout = (() => {
 		/* compiled once a page, not once a layout: ucode compiles a
 		   literal each time it is reached, and these counted repeats

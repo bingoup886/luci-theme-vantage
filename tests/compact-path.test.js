@@ -284,9 +284,9 @@ test('compact path: the wires are the full path\'s, the same keys between the sa
 
 test('path form: full unless picked; this browser\'s pick, the router\'s first for a login that may save (as the chart style)', () => {
 	const form = o => withPage(o, () => { const self = Object.create(view); self.initState({}); return self.pathForm; });
-	assert.equal(form({}), 'full');
+	assert.equal(form({}), 'devices');
 	assert.equal(form({ store: { 'vantage.path.v1': 'compact' } }), 'compact');
-	for (const junk of [ 'Compact', '"><img src=x>', 'constructor', '' ]) assert.equal(form({ store: { 'vantage.path.v1': junk } }), 'full', junk);
+	for (const junk of [ 'Compact', '"><img src=x>', 'constructor', '' ]) assert.equal(form({ store: { 'vantage.path.v1': junk } }), 'devices', junk);
 	/* the router's, handed over by the theme's template */
 	assert.equal(form({ attrs: { 'data-vt-look-path': 'compact', 'data-vt-look-save': 'yes' } }), 'compact', 'a second browser gets the router\'s');
 	assert.equal(form({ attrs: { 'data-vt-look-path': 'compact', 'data-vt-look-save': 'yes' }, store: { 'vantage.path.v1': 'full' } }), 'compact', 'the router first for a login that may save');
@@ -294,7 +294,7 @@ test('path form: full unless picked; this browser\'s pick, the router\'s first f
 	assert.equal(form({ attrs: { 'data-vt-look-path': 'compact', 'data-vt-look-save': 'no' } }), 'compact', 'and gets the router\'s where it has none');
 	assert.equal(form({ attrs: { 'data-vt-look-path': 'full', 'data-vt-look-save': 'yes' }, store: { 'vantage.path.v1': 'compact', 'vantage.view.unsaved': '["path"]' } }), 'compact',
 		'changed here and not saved yet: this browser\'s stands');
-	assert.equal(form({ attrs: { 'data-vt-look-path': 'bogus', 'data-vt-look-save': 'yes' } }), 'full');
+	assert.equal(form({ attrs: { 'data-vt-look-path': 'bogus', 'data-vt-look-save': 'yes' } }), 'devices');
 });
 
 test('path form: picked under Customize beside the chart style; kept, marked for the router, the path built again at its new height', () => withPage({ attrs: { 'data-vt-look-save': 'yes' } }, page => {
@@ -305,8 +305,8 @@ test('path form: picked under Customize beside the chart style; kept, marked for
 	assert.equal(select.getAttribute('id'), 'vt-path-form');
 	assert.deepEqual(pick.children.map(c => c.tag), [ 'label', 'select' ]);
 	assert.deepEqual([ pick.children[0].getAttribute('for'), pick.children[0].textContent ], [ 'vt-path-form', 'Network path' ]);
-	assert.deepEqual(select.children.map(o => [ o.getAttribute('value'), o.textContent ]), [ [ 'full', 'Full' ], [ 'compact', 'Compact, one line each' ] ]);
-	assert.equal(select.value, 'full');
+	assert.deepEqual(select.children.map(o => [ o.getAttribute('value'), o.textContent ]), [ [ 'devices', 'Device topology' ], [ 'full', 'Full' ], [ 'compact', 'Compact, one line each' ] ]);
+	assert.equal(select.value, 'devices');
 	assert.ok(SRC.includes("[ this.buildChartPick(), this.buildPathPick(), this.buildBackdropPick() ]"), 'beside the chart style');
 	let painted = 0;
 	self.m = {};
@@ -324,7 +324,7 @@ test('path form: picked under Customize beside the chart style; kept, marked for
 	self.setPathForm('cards');
 	assert.equal(painted, 1, 'the same or an unknown form changes nothing');
 	assert.equal(self.viewValues().path, 'compact');
-	self.setPathForm('full');
+	self.setPathForm('devices');
 	assert.ok(!('vantage.path.v1' in page.store), 'the default needs no entry');
 }));
 

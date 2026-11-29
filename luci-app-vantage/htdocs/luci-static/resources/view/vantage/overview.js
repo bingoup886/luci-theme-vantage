@@ -3180,22 +3180,54 @@ return view.extend({
 	/* ------------------------------------------------------------- hero */
 
 	buildHero: function() {
-		var el = this.el;
+		var self = this, el = this.el;
 		el.path = E('div', { 'class': 'vt-path' });
 		el.wires = svgRoot('vt-wires', '0 0 10 10');
 		/* the flowing dots: small elements moved with transform */
 		el.flows = E('div', { 'class': 'vt-flows', 'aria-hidden': 'true' });
 		el.path.appendChild(el.wires);
 		el.path.appendChild(el.flows);
+		el.topologyViewport = E('div', { 'class': 'vt-topology-viewport', tabindex: '0',
+			'aria-label': _('Network path'),
+			wheel: function(ev) {
+				if (self.pathForm !== 'devices' || !ev.ctrlKey || !ev.deltaY) return;
+				ev.preventDefault();
+				self.setTopologyZoom((self.topologyZoom || 1) * (ev.deltaY < 0 ? 1.15 : 1 / 1.15));
+			} }, [ el.path ]);
+		el.topologyScale = E('output', { 'aria-live': 'polite' }, [ '100%' ]);
+		el.topologyTools = E('div', { 'class': 'vt-topology-tools', 'hidden': '' }, [
+			E('button', { type: 'button', title: _('Zoom out'), 'aria-label': _('Zoom out'),
+				click: function() { self.setTopologyZoom((self.topologyZoom || 1) - .15); } }, [ '−' ]),
+			el.topologyScale,
+			E('button', { type: 'button', title: _('Zoom in'), 'aria-label': _('Zoom in'),
+				click: function() { self.setTopologyZoom((self.topologyZoom || 1) + .15); } }, [ '+' ]),
+			E('button', { type: 'button', click: function() {
+				var scale = self.topologyZoom || 1, rect = el.path.getBoundingClientRect();
+				if (rect.width && rect.height)
+					self.setTopologyZoom(Math.min(1, el.topologyViewport.clientWidth * scale / rect.width,
+						el.topologyViewport.clientHeight * scale / rect.height));
+				el.topologyViewport.scrollLeft = el.topologyViewport.scrollTop = 0;
+			} }, [ _('Fit topology') ]),
+			E('button', { type: 'button', click: function() { self.setTopologyZoom(1); } }, [ _('Actual size') ])
+		]);
+
 		this.wireMap = Object.create(null);
 		this.hero = null;
 		var tile = this.foldable('hero', E('section', { 'class': 'vt-tile vt-hero', 'aria-label': _('Network path') }, [
 			tileHead('pulse', _('Network path'), [ this.foldButton('hero', _('Show or hide the network path')) ]),
-			el.path
+			el.topologyTools, el.topologyViewport
 		]));
 		/* packets or stars behind the path, moved by the uplink's rate */
 		this.backdrop = backdrop.mount(tile, el.path, lowPower() ? 'none' : this.backdropStyle, { external: true, unfocused: movesUnfocused });
 		return tile;
+	},
+
+	setTopologyZoom: function(value) {
+		var el = this.el;
+		this.topologyZoom = Math.round(Math.min(1.75, Math.max(.35, value)) * 100) / 100;
+		el.path.style.setProperty('--vt-topology-zoom', this.topologyZoom.toFixed(2));
+		txt(el.topologyScale, Math.round(this.topologyZoom * 100) + '%');
+		this.scheduleWires();
 	},
 
 	/* the nodes the path shows: rebuilt only when this changes (a radio,
@@ -3400,6 +3432,8 @@ return view.extend({
 		var mesh = this.aps().length > 0, sib = mesh && !(m.uplink && m.uplink.isWan);
 		h.compact = this.pathForm === 'compact';
 		h.deviceMode = this.pathForm === 'devices';
+		if (this.el.topologyTools) this.el.topologyTools.hidden = !h.deviceMode;
+		if (this.el.topologyViewport) setClass(this.el.topologyViewport, 'vt-topology-viewport' + (h.deviceMode ? ' vt-topology-pan' : ''));
 		if (h.deviceMode) { mesh = false; sib = false; }
 		setClass(path, 'vt-path' + (extra.length ? ' vt-path-lines' : '') + (mesh ? ' vt-path-mesh' : '') + (sib ? ' vt-path-sib' : '') + (h.compact ? ' vt-path-compact' : '') + (h.deviceMode ? ' vt-path-devices' : ''));
 
@@ -3428,6 +3462,8 @@ return view.extend({
 		if (h.deviceMode) {
 			h.devicePorts = E('div', { 'class': 'vt-device-ports', 'aria-label': _('Ports') });
 			h.deviceList = E('ul', { 'class': 'vt-device-list' });
+			h.deviceLan = E('div', { 'class': 'vt-node vt-topology-lan' }, [ 'LAN' ]);
+			h.branches.appendChild(h.deviceLan);
 			h.branches.appendChild(h.devicePorts);
 			h.branches.appendChild(h.deviceList);
 		}
@@ -3777,6 +3813,7 @@ return view.extend({
 		if (h.deviceSig === sig) return;
 		h.deviceSig = sig;
 		h.deviceCards = [];
+		h.deviceEdges = [];
 		h.portButtons = [];
 		function tone(port) {
 			if (!port) return ' vt-device-port-unknown';
@@ -3794,7 +3831,7 @@ return view.extend({
 			h.portButtons.push({ el: button, port: port });
 			return button;
 		}
-		function card(d) {
+		function card(d, parent) {
 			var info = d.unavailable || d.apId ?
 				E('span', { class: 'vt-device-name', title: d.mac }, [ d.name ]) :
 				E('button', { type: 'button', class: 'vt-device-name', title: d.mac,
@@ -3802,21 +3839,29 @@ return view.extend({
 			var badge = d.port ? portButton(d.port, d.port) :
 				E('span', { class: 'vt-device-port vt-device-port-unknown' }, [ d.offline ? _('Offline') : _('Unknown port') ]);
 			var row = E('div', { class: 'vt-device-card' }, [ info, badge ]);
-			h.deviceCards.push({ el: row, port: d.port });
 			var children = branches.get(d.mac);
-			return E('li', {}, children ? [ row, E('ul', { class: 'vt-device-children' }, children.map(card)) ] : [ row ]);
+			h.deviceCards.push({ el: row, port: d.port, parent: !!children });
+			if (parent || d.port)
+				h.deviceEdges.push({ key: 'device:' + d.mac, from: parent || h.deviceLan, to: row,
+					active: false, speed: 1, observed: !parent, port: d.port });
+			return E('li', { class: children ? 'vt-device-branch' : '' },
+				children ? [ row, E('ul', { class: 'vt-device-children' }, children.map(function(c) { return card(c, row); })) ] : [ row ]);
+
 		}
 		dom.content(h.devicePorts, [ portButton(null, _('All devices')) ].concat(ports.map(function(port) { return portButton(port, port); })));
-		dom.content(h.deviceList, roots.map(card));
+		dom.content(h.deviceList, roots.sort(function(a, b) { return Number(branches.has(b.mac)) - Number(branches.has(a.mac)); })
+			.map(function(d) { return card(d, null); }));
 		this.highlightDevicePort(h);
+		if (this.el.topologyTools) this.scheduleWires();
 	},
 
 	highlightDevicePort: function(h) {
 		var port = this.devicePort || null;
 		h.portButtons.forEach(function(b) { b.el.setAttribute('aria-pressed', String(b.port === port)); });
 		h.deviceCards.forEach(function(c) {
-			setClass(c.el, 'vt-device-card' + (port && c.port === port ? ' vt-device-match' : ''));
+			setClass(c.el, 'vt-device-card' + (c.parent ? ' vt-device-parent' : '') + (port && c.port === port ? ' vt-device-match' : ''));
 		});
+		if (this.el.topologyTools) this.paintWireState();
 	},
 
 	/* the Wired branch of the path: its hosts, and per port the one host
@@ -4073,6 +4118,11 @@ return view.extend({
 		h.radios.forEach(function(b) { if (b.ap) peer[b.apId] = b.el; });
 		out.push({ key: 'gw', from: h.gw, to: h.ap, active: h.upActive, speed: wires.speed(h.upRate), main: true, tunnel: !!(this.m && this.m.uplink && this.m.uplink.tunnel) });
 		h.lines.forEach(function(ln, k) { out.push({ key: 'l:' + ln.id, from: ln.el, to: h.ap, active: ln.active, speed: wires.speed(ln.rate), line: k }); });
+		if (h.deviceMode === true) {
+			out.push({ key: 'devices:lan', from: h.ap, to: h.deviceLan, active: false, speed: 1 });
+			return out.concat(h.deviceEdges || []);
+		}
+
 		h.radios.forEach(function(b) {
 			/* one plugged into another paired one: from that one, down its
 			   left side as its own SSIDs' wires go when stacked. On an
@@ -4100,18 +4150,19 @@ return view.extend({
 		   none rebuilt by a poll until the path has a size again */
 		if (!box.width) { this.stopFlows(); return; }
 		this.flowsHidden = false;
-		var vb = '0 0 ' + Math.round(box.width) + ' ' + Math.round(box.height);
+		var scale = this.hero.deviceMode === true ? this.topologyZoom || 1 : 1;
+		var vb = '0 0 ' + Math.round(box.width / scale) + ' ' + Math.round(box.height / scale);
 		if (svg.getAttribute('viewBox') !== vb) {
 			svg.setAttribute('viewBox', vb);
-			svg.setAttribute('width', String(Math.round(box.width)));
-			svg.setAttribute('height', String(Math.round(box.height)));
+			svg.setAttribute('width', String(Math.round(box.width / scale)));
+			svg.setAttribute('height', String(Math.round(box.height / scale)));
 		}
 		var rects = new Map();
 		function rect(el) {
 			var r = rects.get(el);
 			if (!r) {
 				var b = el.getBoundingClientRect();
-				r = { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top, cy: (b.top + b.bottom) / 2 - box.top };
+				r = { l: (b.left - box.left) / scale, r: (b.right - box.left) / scale, t: (b.top - box.top) / scale, b: (b.bottom - box.top) / scale, cy: ((b.top + b.bottom) / 2 - box.top) / scale };
 				rects.set(el, r);
 			}
 			return r;
@@ -4162,7 +4213,7 @@ return view.extend({
 		this.wireList().forEach(function(w) {
 			var g = map[w.key];
 			if (!g) return;
-			setClass(g.base, 'vt-wire' + (w.main ? ' vt-wire-main' : '') + (w.tunnel ? ' vt-wire-tunnel' : '') + (w.active ? ' vt-wire-on' : ''));
+			setClass(g.base, 'vt-wire' + (w.main ? ' vt-wire-main' : '') + (w.tunnel ? ' vt-wire-tunnel' : '') + (w.active ? ' vt-wire-on' : '') + (w.observed ? ' vt-wire-observed' : '') + (w.port && w.port === self.devicePort ? ' vt-wire-selected' : ''));
 			setClass(g.flow, 'vt-flow vt-flow-' + w.speed + (w.active ? ' vt-flow-on' : ''));
 			self.syncFlow(g, !!(w.active && !still && g.d), w.speed);
 		});

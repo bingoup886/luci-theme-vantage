@@ -4997,6 +4997,11 @@ test('device topology mounts each MAC once, highlights by port, and keeps device
 	const path = self.el.path;
 	assert.equal(path.find('vt-device-card').length, 4);
 	assert.equal(path.find('vt-device-children').length, 1);
+	const cables = self.wireList().filter(w => w.key.startsWith('device:'));
+	assert.equal(cables.length, 3);
+	assert.equal(cables.filter(w => !w.observed).length, 1);
+	assert.ok(cables.find(w => !w.observed).from.textContent.includes('AP'));
+	assert.ok(cables.find(w => !w.observed).to.textContent.includes('Client'));
 	assert.ok(path.find('vt-device-children')[0].textContent.includes('Client'));
 	assert.ok(!path.find('vt-device-children')[0].textContent.includes('Other'));
 	assert.ok(path.textContent.includes('Unknown port'));
@@ -5013,6 +5018,7 @@ test('device topology mounts each MAC once, highlights by port, and keeps device
 	self.updateHero();
 	assert.equal(path.find('vt-device-card').length, 4);
 	assert.equal(path.find('vt-device-children').length, 0);
+	assert.ok(self.wireList().filter(w => w.key.startsWith('device:')).every(w => w.observed));
 }));
 
 test('device topology retains an AP-only device as offline when its last source stops reporting', () => withFakeDom(() => {
@@ -5034,3 +5040,18 @@ test('device topology retains an AP-only device as offline when its last source 
 	assert.ok(path.textContent.includes('AP-only client'));
 	assert.ok(path.textContent.includes('Offline'));
 }));
+
+test('topology zoom clamps the canvas scale and requests wire redraws', () => {
+	const self = Object.create(view);
+	const styles = new Map();
+	self.el = { path: { style: { setProperty: (key, value) => styles.set(key, value) } }, topologyScale: { textContent: '' } };
+	let redraws = 0;
+	self.scheduleWires = () => { redraws++; };
+	for (const [requested, expected] of [[.1,.35],[1.25,1.25],[3,1.75],[1,1]]) {
+		self.setTopologyZoom(requested);
+		assert.equal(self.topologyZoom, expected);
+		assert.equal(styles.get('--vt-topology-zoom'), expected.toFixed(2));
+		assert.equal(self.el.topologyScale.textContent, Math.round(expected * 100) + '%');
+	}
+	assert.equal(redraws, 4);
+});

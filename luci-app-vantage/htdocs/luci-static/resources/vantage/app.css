@@ -1877,31 +1877,52 @@ html[data-darkmode="true"] .vt-app {
 .vt-app.vt-low .vt-flow-3.vt-flow-on { stroke-width: 3; }
 .vt-app.vt-low .vt-flows { display: none; }
 
-@container vthero (min-width: 701px) {
-	.vt-app .vt-path-devices { grid-template-columns: minmax(0, 1fr) minmax(90px, .45fr) minmax(0, 1fr); }
+/* The scrollable topology keeps the original uplink nodes and wire layer. */
+.vt-app .vt-topology-pan {
+	max-height: min(65vh, 520px); overflow: auto; overscroll-behavior: contain;
+	border: 1px solid var(--vt-line); border-radius: 9px;
+	background-image: radial-gradient(var(--vt-line) 1px, transparent 1px);
+	background-size: 16px 16px;
+}
+.vt-app .vt-topology-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; padding: 0 0 8px; }
+.vt-app .vt-topology-tools[hidden] { display: none; }
+.vt-app .vt-topology-tools button {
+	min-height: 30px; padding: 3px 10px; border: 1px solid var(--vt-line);
+	border-radius: 6px; background: var(--vt-surface-2); color: var(--vt-text); font: inherit;
+}
+.vt-app .vt-topology-tools output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.vt-app .vt-path.vt-path-devices {
+	grid-template-columns: 166px 115px 182px minmax(410px, 1fr);
+	gap: 0; align-items: start; min-width: 940px; padding: 18px;
+	zoom: var(--vt-topology-zoom, 1);
+}
+.vt-app .vt-path-devices > .vt-node-gw, .vt-app .vt-path-devices > .vt-node-ap {
+	min-width: 0; width: 100%; justify-self: stretch;
 }
 .vt-app .vt-path-devices > .vt-branches {
-	grid-area: auto / 1 / auto / -1;
-	display: flex;
-	flex-direction: column;
-	justify-content: flex-start;
-	gap: 12px;
-	padding: 10px 0 4px;
+	position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr);
+	gap: 10px 26px; padding: 0 0 0 38px; justify-content: initial;
 }
-.vt-app .vt-device-ports { display: flex; flex-wrap: wrap; gap: 6px; position: relative; }
+.vt-app .vt-path-lines.vt-path-devices > .vt-branches { grid-area: 1 / 4 / -1 / 5; }
+.vt-app .vt-path-lines.vt-path-devices { grid-template-rows: auto; }
+.vt-app .vt-path-lines.vt-path-devices > .vt-node-gw { grid-area: 1 / 1; }
+.vt-app .vt-path-lines.vt-path-devices > .vt-link-label { grid-area: 1 / 2; }
+.vt-app .vt-path-lines.vt-path-devices > .vt-node-ap { grid-area: 1 / 3; }
+.vt-app .vt-path-lines.vt-path-devices > .vt-lines { grid-area: 2 / 1; }
+.vt-app .vt-device-ports { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; position: relative; z-index: 1; }
+.vt-app .vt-topology-lan { grid-column: 1; grid-row: 2; justify-self: stretch; align-self: start; padding: 6px 8px; }
 .vt-app .vt-device-list, .vt-app .vt-device-children { list-style: none; padding: 0; margin: 0; min-width: 0; }
-.vt-app .vt-device-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 6px; align-items: start; }
-.vt-app .vt-device-children { margin: 4px 0 4px 10px; padding-inline-start: 12px; border-inline-start: 1px solid var(--vt-accent-line); }
-.vt-app .vt-device-children > li { position: relative; margin-block: 4px; }
-.vt-app .vt-device-children > li::before {
-	content: ""; position: absolute; inset-inline-start: -12px; top: 17px;
-	width: 12px; border-top: 1px solid var(--vt-accent-line);
-}
+.vt-app .vt-device-list { grid-column: 2; display: grid; gap: 6px; align-items: start; }
+.vt-app .vt-device-branch { display: grid; grid-template-columns: minmax(112px, 1fr) minmax(138px, 1.25fr); gap: 26px; align-items: start; }
+.vt-app .vt-device-children { display: grid; gap: 5px; }
+.vt-app .vt-wire-observed { stroke-dasharray: 3 4; opacity: .68; }
+.vt-app .vt-wire-selected { stroke: var(--vt-accent-line); opacity: 1; }
 .vt-app .vt-device-card {
-	position: relative; display: flex; align-items: center; gap: 6px;
+	position: relative; z-index: 1; display: flex; align-items: center; gap: 6px;
 	min-height: 32px; min-width: 0; padding: 3px 6px;
 	border: 1px solid var(--vt-line); border-radius: 6px; background: var(--vt-surface-2);
 }
+.vt-app .vt-device-card.vt-device-parent { border-color: var(--vt-accent-line); font-weight: var(--vt-fw-semibold); }
 .vt-app .vt-device-card.vt-device-match { border-color: var(--vt-accent-line); background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
 .vt-app .vt-device-name {
 	flex: 1 1 auto; min-width: 0; padding: 2px 0; border: 0; background: transparent;

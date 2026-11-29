@@ -4080,3 +4080,15 @@ msgstr "全部设备"
 
 msgid "Unknown port"
 msgstr "端口未知"
+
+msgid "Zoom out"
+msgstr "缩小"
+
+msgid "Zoom in"
+msgstr "放大"
+
+msgid "Fit topology"
+msgstr "适应画布"
+
+msgid "Actual size"
+msgstr "原始大小"

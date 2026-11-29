@@ -1320,7 +1320,7 @@ test('the path: a line shows its own address and this device its LAN address; an
 });
 
 test('no Wi-Fi: the path has the Wired branch too, even beside a network called wired (#98)', t => {
-	const self = Object.create(view);
+	const self = Object.create(loadView({ content: (el, children) => { el.children = children; } }));
 	const host = (mac, port, extra) => Object.assign({ mac: '00:00:5e:00:53:' + mac, name: mac, nameSource: 'mac', port, shared: false, speed: null, gateway: false }, extra);
 	const wan = LINE('wan', 'eth1', 10);
 	const hosts = [ host('01', 'lan5'), host('02', 'lan5'), host('03', 'lan5'), host('04', 'lan6'), host('05', 'eth1', { gateway: true }) ];
@@ -2512,11 +2512,12 @@ function hero(m) {
 	return self;
 }
 
-test('paired access points: without one the path has nothing new: no mesh class, no rows, no branch, no wider nodes', () => withFakeDom(() => {
+test('without paired access points: the path lists wired port clients and omits paired branches', () => withFakeDom(() => {
 	const self = hero(apModel(null));
 	const path = self.el.path;
 	assert.equal(path.getAttribute('class'), 'vt-path');
-	assert.doesNotMatch(path.html(), /vt-leaf|vt-node-peer|vt-branches-label|vt-path-mesh|vt-path-sib/);
+	assert.doesNotMatch(path.html(), /vt-node-peer|vt-branches-label|vt-path-mesh|vt-path-sib/);
+	assert.ok(path.find('vt-port-clients').some(n => n.find('vt-leaf-row').length > 0));
 	const ssid = path.find('vt-node-ssid').filter(n => n.textContent.startsWith('Home'))[0];
 	assert.equal(ssid.find('vt-node-body')[0].children.length, 2, 'the SSID node: its name and its dots, no rows');
 	assert.doesNotMatch(self.heroKey(), /aps=/);
@@ -2544,7 +2545,7 @@ test('paired access points: one plugged into another is under it: its branch fur
 	assert.doesNotMatch(flat.heroKey(), /</);
 }));
 
-test('paired access points: a branch each with the pairing name and the address as text, rows only under the mesh class; never the gateway or a relabel', () => withFakeDom(() => {
+test('paired access points: a branch each with the pairing name and the address as text, client rows and separate wired port rows; never the gateway or a relabel', () => withFakeDom(() => {
 	const self = hero(apModel({ aps: [ hall() ] }));
 	const path = self.el.path;
 	assert.equal(path.getAttribute('class'), 'vt-path vt-path-mesh', 'a router (WAN uplink): no sibling layout');
@@ -2556,7 +2557,8 @@ test('paired access points: a branch each with the pairing name and the address 
 		'the internet node stays the line\'s (its own address, the gateway in the tooltip: #88), with an access point at the gateway\'s address too');
 	assert.equal(path.find('vt-node-ap')[0].find('vt-node-kicker')[0].textContent, 'This access point', 'no "This router"');
 	/* its SSID: the station's row by this device's name for it */
-	const rows = path.find('vt-leaf-row');
+	const portRows = path.find('vt-port-clients').flatMap(n => n.find('vt-leaf-row'));
+	const rows = path.find('vt-leaf-row').filter(r => !portRows.includes(r));
 	assert.deepEqual(rows.map(r => r.children.map(c => c.textContent)), [
 		/* this device's SSID: rows too, with an access point paired */
 		[ 'Unknown device 53:01', '', '-50', '', '' ],

@@ -828,20 +828,20 @@ html[data-darkmode="true"] .vt-app {
    has only with at least one, so without one it is as before. The
    devices at a branch's end, a row each (name, address, signal or link,
    traffic), in one grid so the columns line up */
-.vt-app .vt-path-mesh .vt-leaf-rows { display: grid; grid-template-columns: minmax(0, 1fr) 13.5ch 8.5ch 6.5ch 6.5ch; column-gap: 10px; row-gap: 1px; margin-top: 4px; min-width: 0; }
-.vt-app .vt-path-mesh .vt-leaf-rows:empty { display: none; }
-.vt-app .vt-path-mesh .vt-leaf-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; font-size: var(--vt-fs-sm); color: var(--vt-text-2); padding: 1px 4px; margin: 0 -4px; border-radius: 4px; cursor: pointer; }
-.vt-app .vt-path-mesh .vt-leaf-row:hover { background: var(--vt-surface-3); }
-.vt-app .vt-path-mesh .vt-leaf-row:hover .vt-leaf-name { text-decoration: underline; }
-.vt-app .vt-path-mesh .vt-leaf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vt-text); }
-.vt-app .vt-path-mesh .vt-leaf-sig { text-align: right; white-space: nowrap; }
-.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-ok { color: var(--vt-ok); }
-.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-warn { color: var(--vt-warn); }
-.vt-app .vt-path-mesh .vt-leaf-sig.vt-lvl-crit { color: var(--vt-err); }
-.vt-app .vt-path-mesh .vt-leaf-rate { white-space: nowrap; }
-.vt-app .vt-path-mesh .vt-leaf-ip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-3); }
-.vt-app .vt-path-mesh .vt-leaf-more { grid-column: 1 / -1; font-size: var(--vt-fs-sm); color: var(--vt-text-3); cursor: pointer; }
-.vt-app .vt-path-mesh .vt-leaf-more:hover { color: var(--vt-text-2); text-decoration: underline; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-rows { display: grid; grid-template-columns: minmax(0, 1fr) 13.5ch 8.5ch 6.5ch 6.5ch; column-gap: 10px; row-gap: 1px; margin-top: 4px; min-width: 0; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-rows:empty { display: none; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; font-size: var(--vt-fs-sm); color: var(--vt-text-2); padding: 1px 4px; margin: 0 -4px; border-radius: 4px; cursor: pointer; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-row:hover { background: var(--vt-surface-3); }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-row:hover .vt-leaf-name { text-decoration: underline; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vt-text); }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-sig { text-align: right; white-space: nowrap; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-sig.vt-lvl-ok { color: var(--vt-ok); }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-sig.vt-lvl-warn { color: var(--vt-warn); }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-sig.vt-lvl-crit { color: var(--vt-err); }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-rate { white-space: nowrap; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-ip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--vt-text-3); }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-more { grid-column: 1 / -1; font-size: var(--vt-fs-sm); color: var(--vt-text-3); cursor: pointer; }
+.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-more:hover { color: var(--vt-text-2); text-decoration: underline; }
 .vt-app .vt-path-mesh .vt-node-peer { padding: 10px 12px; border-color: color-mix(in oklab, var(--vt-accent-line) 40%, var(--vt-line)); }
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-ico { background: var(--vt-accent-fill); color: var(--vt-accent-fill-ink); }
 .vt-app .vt-path-mesh .vt-node-peer .vt-node-title { font-size: var(--vt-fs-md); }
@@ -933,9 +933,11 @@ html[data-darkmode="true"] .vt-app {
 /* a narrow node (a phone, medium widths): the address goes and the other
    columns take what their text needs, so the name keeps its room */
 @container vtleaf (max-width: 27em) {
-	.vt-app .vt-path-mesh .vt-leaf-rows { grid-template-columns: minmax(0, 1fr) auto auto auto; }
-	.vt-app .vt-path-mesh .vt-leaf-ip { display: none; }
+	.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-rows { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+	.vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-ip { display: none; }
 }
+.vt-app .vt-branch-ssids .vt-port-clients { width: 100%; max-width: 340px; container: vtleaf / inline-size; }
+.vt-app .vt-port-clients .vt-node-body { flex: 1 1 auto; }
 .vt-app .vt-path-mesh .vt-branch-ssids .vt-node-body { flex: 1 1 auto; }
 /* a network has no second column: its rates take that room */
 .vt-app .vt-branch > .vt-node-net { grid-column: 1 / -1; justify-self: start; width: 100%; max-width: 260px; }
@@ -969,7 +971,7 @@ html[data-darkmode="true"] .vt-app {
 	/* as wide as a ~20-character name, the address, signal and rates need */
 	.vt-app .vt-path-mesh .vt-branch-ssids .vt-node { max-width: none; }
 	/* the tree carries more text: a step larger inside its cards */
-	.vt-app .vt-path-mesh .vt-node-sub, .vt-app .vt-path-mesh .vt-leaf-row, .vt-app .vt-path-mesh .vt-leaf-more { font-size: var(--vt-fs-base); }
+	.vt-app .vt-path-mesh .vt-node-sub, .vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-row, .vt-app :is(.vt-path-mesh, .vt-port-clients) .vt-leaf-more { font-size: var(--vt-fs-base); }
 	.vt-app .vt-path-mesh .vt-node-title, .vt-app .vt-path-mesh .vt-node-ssid .vt-node-title { font-size: var(--vt-fs-md); }
 	.vt-app .vt-path-mesh .vt-node-ap .vt-node-title, .vt-app .vt-path-mesh .vt-node-peer .vt-node-title { font-size: var(--vt-fs-lg); }
 	.vt-app .vt-path-mesh .vt-node-kicker { font-size: var(--vt-fs-sm); }

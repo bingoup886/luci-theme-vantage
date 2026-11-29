@@ -3467,9 +3467,9 @@ return view.extend({
 			]);
 			var wcol = E('div', { 'class': 'vt-branch-ssids' });
 			ports.forEach(function(p) {
-				var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: span('vt-node-sub vt-tn') };
+				var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: span('vt-node-sub vt-tn'), rows: h.compact ? null : span('vt-leaf-rows') };
 				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(p); } }, [
-					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rate ])
+					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rate ].concat(sn.rows ? [ sn.rows ] : []))
 				]);
 				wb.ssids.push(sn);
 				wcol.appendChild(sn.el);
@@ -3684,14 +3684,15 @@ return view.extend({
 			var sw = on.length ? on[0].switch : null;
 			n += on.length;
 			if (r) { rx += r.rx; tx += r.tx; seen = true; }
-			setClass(sn.el, 'vt-node vt-node-ssid' + (on.length ? '' : ' vt-node-idle'));
+			setClass(sn.el, 'vt-node vt-node-ssid' + (sn.rows ? ' vt-port-clients' : '') + (on.length ? '' : ' vt-node-idle'));
 			setTitle(sn.el, _('Show the devices on %s').format(sn.port) + (r ? '\n' + _('Port total: %s').format('↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx)) : '') +
 				(sw ? '\n' + switchNote(sw) : ''));
 			txt(sn.name, one ? sn.port + ' · ' + oneName : sn.port);
 			txt(sn.count, one ? (one.speed ? fmt.phyRate(one.speed.mbps * 1000) : fmt.DASH) : _('%d devices').format(on.length));
 			txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
+			if (sn.rows) this.paintLeaf(sn.rows, on, true, true);
 			sn.active = !!(r && r.rx + r.tx > 50e3);
-		});
+		}, this);
 		txt(b.title, n === 1 ? _('1 device') : _('%d devices').format(n));
 		txt(b.sub, seen ? '↓ ' + fmt.bits(tx) : fmt.DASH);
 		b.active = !!(seen && rx + tx > 50e3);
@@ -3848,7 +3849,7 @@ return view.extend({
 	   a line each: name, address, signal (or link speed when wired) and
 	   traffic; the busiest first, at most five.
 	   list: [ { mac, name, ips, signal, level, speed, rate: { rx, tx } } ] */
-	paintLeaf: function(el, list, wired) {
+	paintLeaf: function(el, list, wired, showAll) {
 		if (!el) return;
 		var self = this, MAX = 5;
 		var rows = list.slice().sort(function(a, b) {
@@ -3858,7 +3859,7 @@ return view.extend({
 		/* the "+n more" line opens the rest, as the WireGuard tile's does
 		   (a click like the rows' own); "Show fewer" closes it again */
 		el.vtAll = el.vtAll === true && rows.length > MAX;
-		var shown = el.vtAll ? rows : rows.slice(0, MAX), more = rows.length - shown.length;
+		var shown = showAll || el.vtAll ? rows : rows.slice(0, MAX), more = rows.length - shown.length;
 		var cells = shown.map(function(c) {
 			var r = c.rate, live = !!(r && r.rx + r.tx > 0);
 			var mid = wired ? (c.speed ? fmt.phyRate(c.speed.mbps * 1000) : '') : (c.signal != null ? String(c.signal) : '');
@@ -3882,7 +3883,7 @@ return view.extend({
 				E('span', { 'class': 'vt-leaf-rate vt-tn' }, [ x[4] ]),
 				E('span', { 'class': 'vt-leaf-rate vt-tn' }, [ x[6] ])
 			]);
-		}).concat(more > 0 || el.vtAll ? [ E('span', { 'class': 'vt-leaf-more', 'title': el.vtAll ? _('Show fewer') : _('Show all'),
+		}).concat(!showAll && (more > 0 || el.vtAll) ? [ E('span', { 'class': 'vt-leaf-more', 'title': el.vtAll ? _('Show fewer') : _('Show all'),
 			'click': function(ev) { ev.preventDefault(); ev.stopPropagation(); el.vtAll = !el.vtAll; el.vtSig = null; self.paintLeaf(el, list, wired); } },
 			[ el.vtAll ? _('Show fewer') : _('+%d more').format(more) ]) ] : []));
 	},

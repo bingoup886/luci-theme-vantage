@@ -1900,6 +1900,11 @@ html[data-darkmode="true"] .vt-app {
 .vt-app .vt-path-devices > .vt-node-gw, .vt-app .vt-path-devices > .vt-node-ap {
 	min-width: 0; width: 100%; justify-self: stretch;
 }
+.vt-app .vt-path-devices > .vt-link-label {
+	display: grid; align-self: center; height: 72px; padding: 0 6px;
+}
+.vt-app .vt-path-devices > .vt-link-label > .vt-link-down { align-self: end; }
+.vt-app .vt-path-devices > .vt-link-label > .vt-link-below { align-self: start; }
 .vt-app .vt-path-devices > .vt-branches {
 	position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr);
 	gap: 10px 26px; padding: 0 0 0 38px; justify-content: initial;

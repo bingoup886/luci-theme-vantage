@@ -1,0 +1,134 @@
+#!/usr/bin/python3
+import http.cookiejar
+import ipaddress
+import json
+import os
+import re
+import stat
+import subprocess
+import tempfile
+import time
+import urllib.parse
+import urllib.request
+
+CONFIG = '/etc/vantage-t7.json'
+RUNTIME = '/var/run/vantage-t7'
+INTERVAL = 30
+MAC = re.compile(r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}')
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class Collector:
+    def __init__(self, ip, password):
+        self.base = 'http://' + ip
+        self.password = password
+        self.token = None
+
+    def post(self, path, data, authenticated=False):
+        headers = {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'Origin': self.base,
+            'Referer': self.base + '/qihoo-router/login',
+            'Accept': 'application/json, text/plain, */*',
+        }
+        if authenticated:
+            headers['Token-ID'] = self.token
+        req = urllib.request.Request(
+            self.base + path, urllib.parse.urlencode(data).encode(), headers)
+        with self.session.open(req, timeout=4) as response:
+            return json.loads(response.read(262145))
+
+    def login(self):
+        self.token = None
+        self.session = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), NoRedirect(),
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        key = self.post('/router/get_rand_key.cgi', {'noneed': 'noneed'}).get('rand_key')
+        if not isinstance(key, str) or not re.fullmatch(r'[0-9a-fA-F]{64}', key):
+            raise ValueError('invalid challenge')
+        encrypted = subprocess.run(
+            ['/usr/bin/openssl', 'enc', '-aes-128-cbc', '-K', key[32:],
+             '-iv', b'360luyou@install'.hex()],
+            input=self.password.encode(), capture_output=True, check=True, timeout=4)
+        reply = self.post('/router/web_login.cgi', {
+            'user': 'admin', 'pass': key[:32] + encrypted.stdout.hex(), 'form': 1,
+        })
+        token = reply.get('Token-ID')
+        if str(reply.get('success')) != '1' or not isinstance(token, str) or not re.fullmatch(r'[!-~]{1,256}', token):
+            raise ValueError('login rejected')
+        self.token = token
+
+    def devices(self):
+        reply = self.post('/app/devices/webs/getdeviceslist.cgi',
+                          {'noneed': 'noneed'}, authenticated=True)
+        rows = reply.get('data')
+        if str(reply.get('err_no')) != '0' or not isinstance(rows, list) or len(rows) > 512:
+            raise ValueError('invalid device list')
+        macs = set()
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ValueError('invalid device row')
+            address = str(row.get('mac', '')).lower().replace('-', ':')
+            if str(row.get('is_wifi')) == '1' and str(row.get('block')) == '0' and MAC.fullmatch(address):
+                macs.add(address)
+        return sorted(macs)
+
+    def poll(self):
+        if self.token:
+            try:
+                return self.devices()
+            except (OSError, ValueError, AttributeError):
+                self.token = None
+        self.login()
+        return self.devices()
+
+
+def write_snapshot(path, ap_mac, clients):
+    with tempfile.NamedTemporaryFile(mode='w', dir=RUNTIME, delete=False) as handle:
+        pending = handle.name
+        try:
+            json.dump({'at': int(time.time()), 'ap': ap_mac, 'clients': clients}, handle)
+            handle.flush()
+            os.replace(pending, path)
+        finally:
+            if os.path.exists(pending):
+                os.unlink(pending)
+
+
+def main():
+    with open(CONFIG, encoding='utf-8') as handle:
+        info = os.fstat(handle.fileno())
+        if info.st_uid != 0 or info.st_mode & 0o077 or not stat.S_ISREG(info.st_mode):
+            raise SystemExit('vantage-t7 configuration must be root-only')
+        config = json.load(handle)
+    ip = ipaddress.IPv4Address(config['ip'])
+    first, second, *_ = ip.packed
+    if not (first == 10 or first == 172 and 16 <= second <= 31 or (first, second) == (192, 168)):
+        raise SystemExit('vantage-t7 requires a private IPv4 address')
+    ap_mac = config['mac'].lower().replace('-', ':')
+    if not MAC.fullmatch(ap_mac) or not isinstance(config['password'], str) or not config['password']:
+        raise SystemExit('invalid vantage-t7 configuration')
+    os.umask(0o077)
+    os.makedirs(RUNTIME, exist_ok=True)
+    path = RUNTIME + '/clients.json'
+    collector = Collector(str(ip), config['password'])
+    while True:
+        delay = INTERVAL
+        try:
+            write_snapshot(path, ap_mac, collector.poll())
+        except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+            collector.token = None
+            delay = 120
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                pass
+        time.sleep(delay)
+
+
+if __name__ == '__main__':
+    main()

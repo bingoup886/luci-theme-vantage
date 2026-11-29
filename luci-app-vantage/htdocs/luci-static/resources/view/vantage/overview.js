@@ -1425,6 +1425,7 @@ return view.extend({
 			var lost = !(typeof info.uptime === 'number' && isFinite(info.uptime));
 			var wifiDevs = (r[4] && typeof r[4] === 'object') ? r[4] : null;
 			var wiredReply = (r[7] && typeof r[7] === 'object') ? r[7] : {};
+			self.t7 = wiredReply.t7;
 			var ifnames = [], radioFirst = Object.create(null), surveyFor = Object.create(null);
 			Object.keys(wifiDevs || {}).forEach(function(rn) {
 				var ifs = (wifiDevs[rn] && Array.isArray(wifiDevs[rn].interfaces)) ? wifiDevs[rn].interfaces : [], first = true;
@@ -3446,7 +3447,7 @@ return view.extend({
 					sn.title = E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]);
 					sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid',
 						'click': function() { self.filterSsid(sn.data.ssid, sn.data.band); } }, [
-						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows ] : []))
+						E('span', { 'class': 'vt-node-body' }, [ sn.title, E('span', { 'class': 'vt-node-sub' }, [ sn.dots, sn.count ]) ].concat(sn.rows ? [ sn.rows, sn.t7Rows ] : []))
 					]);
 					b.ssids.push(sn);
 					col.appendChild(sn.el);
@@ -3467,7 +3468,7 @@ return view.extend({
 			]);
 			var wcol = E('div', { 'class': 'vt-branch-ssids' });
 			ports.forEach(function(p) {
-				var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: span('vt-node-sub vt-tn'), rows: h.compact ? null : span('vt-leaf-rows') };
+				var sn = { id: 'port:' + p, port: p, name: E('span'), count: span('vt-tn'), rate: span('vt-node-sub vt-tn'), rows: h.compact ? null : span('vt-leaf-rows'), t7Rows: h.compact ? null : span('vt-leaf-rows vt-t7-rows') };
 				sn.el = E('button', { 'type': 'button', 'class': 'vt-node vt-node-ssid', 'click': function() { self.showWired(p); } }, [
 					E('span', { 'class': 'vt-node-body' }, [ E('span', { 'class': 'vt-node-title vt-ssid-name' }, [ sn.name ]), E('span', { 'class': 'vt-node-sub' }, [ sn.count ]), sn.rate ].concat(sn.rows ? [ sn.rows ] : []))
 				]);
@@ -3678,6 +3679,11 @@ return view.extend({
 	updateWiredBranch: function(b) {
 		var st = this.st, hosts = (this.m.wiredHosts || []).filter(function(c) { return !c.behind; }), n = 0, rx = 0, tx = 0, seen = false;
 		var apHosts = this.m.apHosts || {};
+		var t7 = this.t7;
+		var age = t7 ? Date.now() / 1000 - t7.at : -1;
+		var t7Mac = t7 && age >= -5 && age <= 75 ? names.normMac(t7.ap) : null;
+		var t7Clients = new Set(t7Mac && Array.isArray(t7.clients) ? t7.clients.map(names.normMac) : []);
+
 		b.ssids.forEach(function(sn) {
 			var on = hosts.filter(function(c) { return c.port === sn.port; }), r = st.devRates[sn.port], one = on.length === 1 ? on[0] : null;
 			var peer = one && apHosts[one.mac], oneName = one ? (peer && peer.port === one.port ? peer.name : one.name) : null;
@@ -3690,7 +3696,12 @@ return view.extend({
 			txt(sn.name, one ? sn.port + ' · ' + oneName : sn.port);
 			txt(sn.count, one ? (one.speed ? fmt.phyRate(one.speed.mbps * 1000) : fmt.DASH) : _('%d devices').format(on.length));
 			txt(sn.rate, r ? fmt.rates(r.tx, r.rx) : fmt.DASH);
-			if (sn.rows) this.paintLeaf(sn.rows, on, true, true);
+			if (sn.rows) {
+				var ap = t7Mac && on.find(function(c) { return c.mac === t7Mac; });
+				var children = ap ? on.filter(function(c) { return c.mac !== t7Mac && t7Clients.has(c.mac); }) : [];
+				this.paintLeaf(sn.rows, children.length ? on.filter(function(c) { return children.indexOf(c) < 0; }) : on, true, true);
+				if (sn.t7Rows) this.paintLeaf(sn.t7Rows, children, true, true, ap && ap.name);
+			}
 			sn.active = !!(r && r.rx + r.tx > 50e3);
 		}, this);
 		txt(b.title, n === 1 ? _('1 device') : _('%d devices').format(n));
@@ -3849,7 +3860,7 @@ return view.extend({
 	   a line each: name, address, signal (or link speed when wired) and
 	   traffic; the busiest first, at most five.
 	   list: [ { mac, name, ips, signal, level, speed, rate: { rx, tx } } ] */
-	paintLeaf: function(el, list, wired, showAll) {
+	paintLeaf: function(el, list, wired, showAll, parentName) {
 		if (!el) return;
 		var self = this, MAX = 5;
 		var rows = list.slice().sort(function(a, b) {
@@ -3866,14 +3877,15 @@ return view.extend({
 			return [ c.mac, c.name, mid, c.level || '', live ? '↓' + shortBits(r.tx) : '', (c.ips || []).filter(function(ip) { return model.parseIPv4(ip); })[0] || '',
 				live ? '↑' + shortBits(r.rx) : '', live ? '↓ ' + fmt.bits(r.tx) + ' · ↑ ' + fmt.bits(r.rx) : '' ];
 		});
-		var sig = JSON.stringify([ cells, more, el.vtAll ]);
+		var sig = JSON.stringify([ cells, more, el.vtAll, parentName ]);
 		if (el.vtSig === sig) return;
 		el.vtSig = sig;
 		/* a row opens the device's details, the click its own, not the
 		   node's; no second control inside the node's button for the
 		   keyboard: the node opens the same list */
 		function open(ev, mac) { ev.preventDefault(); ev.stopPropagation(); self.openDrawer('client', mac); }
-		dom.content(el, cells.map(function(x) {
+		var heading = parentName && cells.length ? [ E('span', { 'class': 'vt-t7-heading' }, [ parentName + ' · Wi-Fi' ]) ] : [];
+		dom.content(el, heading.concat(cells.map(function(x) {
 			return E('span', { 'class': 'vt-leaf-row',
 				'title': [ _('Show details'), x[1], x[5], wired ? x[2] : x[2] ? fmt.dbm(+x[2]) : '', x[7] ].filter(Boolean).join(' · '),
 				'click': function(ev) { open(ev, x[0]); } }, [
@@ -3885,7 +3897,7 @@ return view.extend({
 			]);
 		}).concat(!showAll && (more > 0 || el.vtAll) ? [ E('span', { 'class': 'vt-leaf-more', 'title': el.vtAll ? _('Show fewer') : _('Show all'),
 			'click': function(ev) { ev.preventDefault(); ev.stopPropagation(); el.vtAll = !el.vtAll; el.vtSig = null; self.paintLeaf(el, list, wired); } },
-			[ el.vtAll ? _('Show fewer') : _('+%d more').format(more) ]) ] : []));
+			[ el.vtAll ? _('Show fewer') : _('+%d more').format(more) ]) ] : [])));
 	},
 
 	scheduleWires: function() {

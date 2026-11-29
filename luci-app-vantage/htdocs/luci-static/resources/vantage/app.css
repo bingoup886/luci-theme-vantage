@@ -938,6 +938,8 @@ html[data-darkmode="true"] .vt-app {
 }
 .vt-app .vt-branch-ssids .vt-port-clients { width: 100%; max-width: 340px; container: vtleaf / inline-size; }
 .vt-app .vt-port-clients .vt-node-body { flex: 1 1 auto; }
+.vt-app .vt-t7-rows:not(:empty) { border-inline-start: 1px solid var(--vt-line); padding-inline-start: 8px; }
+.vt-app .vt-t7-heading { grid-column: 1 / -1; font-size: var(--vt-fs-sm); font-weight: var(--vt-fw-semibold); }
 .vt-app .vt-path-mesh .vt-branch-ssids .vt-node-body { flex: 1 1 auto; }
 /* a network has no second column: its rates take that room */
 .vt-app .vt-branch > .vt-node-net { grid-column: 1 / -1; justify-self: start; width: 100%; max-width: 260px; }

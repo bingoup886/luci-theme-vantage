@@ -4941,3 +4941,22 @@ test('leaf rows: five, then "+n more" opens the rest and "Show fewer" closes the
 	last().on.click({ preventDefault() {}, stopPropagation() {} });
 	assert.equal(rows(), 5);
 }));
+
+test('T7 assigns only fresh clients on the same port and falls back after expiry', () => withFakeDom(() => {
+	const self = hero(apModel(null));
+	const branch = self.hero.radios.find(b => b.wired);
+	const groups = branch.ssids.map(sn => self.m.wiredHosts.filter(h => h.port === sn.port && !h.behind));
+	const group = groups.find(hosts => hosts.length >= 2);
+	assert.ok(group);
+	const [ap, client] = group;
+	const other = groups.find(hosts => hosts.length && hosts !== group)?.[0];
+	self.t7 = { at: Date.now() / 1000, ap: ap.mac, clients: [client.mac, other?.mac].filter(Boolean) };
+	self.updateWiredBranch(branch);
+	const port = branch.ssids.find(sn => sn.port === ap.port);
+	assert.equal(port.t7Rows.find('vt-leaf-row').length, 1);
+	assert.equal(port.rows.find('vt-leaf-row').length, group.length - 1);
+	self.t7.at -= 76;
+	self.updateWiredBranch(branch);
+	assert.equal(port.t7Rows.find('vt-leaf-row').length, 0);
+	assert.equal(port.rows.find('vt-leaf-row').length, group.length);
+}));

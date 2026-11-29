@@ -3203,8 +3203,8 @@ return view.extend({
 	   place */
 	heroKey: function() {
 		/* an SSID node by its interface, 's:' before it: never the wired node's 'w' */
-		var m = this.m, aps = this.aps().map(function(a) { return a.id + (a.parent ? '<' + a.parent.id : '') + '=' + a.nodes.map(function(n) { return 's:' + n.id; }).concat(a.wired ? [ 'w' ] : []).join(','); }).join(';');
 		if (this.pathForm === 'devices') return 'devices\n' + this.extraLines().map(function(x) { return x.iface; }).join(',');
+		var m = this.m, aps = this.aps().map(function(a) { return a.id + (a.parent ? '<' + a.parent.id : '') + '=' + a.nodes.map(function(n) { return 's:' + n.id; }).concat(a.wired ? [ 'w' ] : []).join(','); }).join(';');
 		var tail = (this.pathForm === 'compact' ? '\ncompact' : '') + '\nwired=' + this.wiredPorts().join(',') + '\nlines=' + this.extraLines().map(function(x) { return x.iface; }).join(',') + (aps ? '\naps=' + aps : '');
 		if (m.wired) return 'w\n' + m.networks.filter(function(n) { return n.up; }).slice(0, 8).map(function(n) { return n.name; }).join('\n') + tail;
 		return 'r\n' + m.radios.map(function(r) {
@@ -3709,13 +3709,14 @@ return view.extend({
 
 	updateDeviceTopology: function(h) {
 		var self = this, m = this.m, devices = new Map(), paired = new Map();
+		var gateways = new Set((m.wiredHosts || []).filter(function(c) { return c.gateway; }).map(function(c) { return names.normMac(c.mac); }));
 		var hosts = (m.wiredHosts || []).filter(function(c) { return !c.gateway; });
 		var apHosts = m.apHosts || {};
 		var owners = this.reportedApOwners(hosts.filter(function(c) { return !c.behind; }), apHosts);
 		this.aps().forEach(function(a) { if (a.mac) paired.set(a.id, a); });
 		function add(c, offline) {
 			var mac = names.normMac(c.mac);
-			if (!mac) return;
+			if (!mac || gateways.has(mac)) return;
 			var relation = c.ap || (c.behind && !c.behind.also ? c.behind : null);
 			var ap = relation ? paired.get(relation.id) : null;
 			var parent = offline ? null : ap && ap.state === 'ok' && !(relation.also && relation.also.length) ? names.normMac(ap.mac) : owners.get(mac);
@@ -3732,7 +3733,7 @@ return view.extend({
 		(m.clients || []).forEach(function(c) { add(c, false); });
 		paired.forEach(function(a) {
 			var mac = names.normMac(a.mac), d = devices.get(mac);
-			if (!mac) return;
+			if (!mac || gateways.has(mac)) return;
 			if (!d) {
 				d = { mac: mac, name: a.name || mac, port: apHosts[mac] ? apHosts[mac].port : '', parent: null, offline: a.state !== 'ok', apId: a.id };
 				devices.set(mac, d);

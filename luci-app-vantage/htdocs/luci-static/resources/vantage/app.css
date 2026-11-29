@@ -1877,12 +1877,16 @@ html[data-darkmode="true"] .vt-app {
 .vt-app.vt-low .vt-flow-3.vt-flow-on { stroke-width: 3; }
 .vt-app.vt-low .vt-flows { display: none; }
 
+@container vthero (min-width: 701px) {
+	.vt-app .vt-path-devices { grid-template-columns: minmax(0, 1fr) minmax(90px, .45fr) minmax(0, 1fr); }
+}
 .vt-app .vt-path-devices > .vt-branches {
+	grid-area: auto / 1 / auto / -1;
 	display: flex;
 	flex-direction: column;
 	justify-content: flex-start;
 	gap: 12px;
-	padding: 4px 0 4px 12px;
+	padding: 10px 0 4px;
 }
 .vt-app .vt-device-ports { display: flex; flex-wrap: wrap; gap: 6px; position: relative; }
 .vt-app .vt-device-list, .vt-app .vt-device-children { list-style: none; padding: 0; margin: 0; min-width: 0; }

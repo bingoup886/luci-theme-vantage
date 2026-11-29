@@ -5014,3 +5014,23 @@ test('device topology mounts each MAC once, highlights by port, and keeps device
 	assert.equal(path.find('vt-device-card').length, 4);
 	assert.equal(path.find('vt-device-children').length, 0);
 }));
+
+test('device topology retains an AP-only device as offline when its last source stops reporting', () => withFakeDom(() => {
+	const self = hero(apModel(null));
+	const ap = { id: 'first', mac: '00:00:5e:00:53:f0', name: 'Paired AP', state: 'ok' };
+	self.aps = () => [ap];
+	self.m.clients = [{ mac: '00:00:5e:00:53:f1', name: 'AP-only client', ap: { id: ap.id } }];
+	self.m.wiredHosts = [];
+	self.pathForm = 'devices';
+	self.buildHeroNodes(self.heroKey());
+	self.updateHero();
+	assert.equal(self.el.path.find('vt-device-children').length, 1);
+	ap.state = 'offline';
+	self.m.clients = [];
+	self.updateHero();
+	const path = self.el.path;
+	assert.equal(path.find('vt-device-children').length, 0);
+	assert.equal(path.find('vt-device-card').length, 2);
+	assert.ok(path.textContent.includes('AP-only client'));
+	assert.ok(path.textContent.includes('Offline'));
+}));

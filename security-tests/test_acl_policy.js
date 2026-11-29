@@ -524,7 +524,7 @@ function checkPluginSource(src) {
 	assert.match(src, /^const BOARD = '\/etc\/board\.json';$/m);
 	const fsCalls = [ ...src.matchAll(/\b(lsdir|readfile|access)\(([^,)]*)/g) ].map(m => m[1] + '(' + m[2]);
 	assert.ok(fsCalls.length >= 6, 'found the fs calls');
-	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\('\/var\/run\/vantage-t7\/clients\.json'|access\(NET \+ '\/' \+ dev \+ '\/phy80211')$/, c);
+	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\('\/var\/run\/vantage-t7\/clients\.json'|readfile\('\/var\/run\/vantage-topology\/aps\.json'|access\(NET \+ '\/' \+ dev \+ '\/phy80211')$/, c);
 	assert.equal([ ...src.matchAll(/\baccess\b/g) ].length, 2, `"access" may appear only on its import and the phy80211 check${REWORD}`);
 	/* each path constant only in its definition and those calls, so no
 	   `let BOARD = ...` can shadow one; board.json read up to BOARD_MAX */

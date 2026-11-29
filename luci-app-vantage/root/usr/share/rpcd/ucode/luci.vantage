@@ -1011,6 +1011,16 @@ const methods = {
 			}
 			catch (e) {}
 
+			try {
+				let reports = json(readfile('/var/run/vantage-topology/aps.json', 65536) ?? 'null');
+				if (type(reports) == 'array' && length(reports) <= 32) {
+					reply.ap_reports = filter(reports, r => type(r) == 'object' &&
+						type(r.at) == 'int' && time() - r.at >= 0 && time() - r.at <= 75 &&
+						type(r.ap) == 'string' && type(r.clients) == 'array' && length(r.clients) <= 512);
+				}
+			}
+			catch (e) {}
+
 			return reply;
 		}
 	},

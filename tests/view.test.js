@@ -4942,21 +4942,43 @@ test('leaf rows: five, then "+n more" opens the rest and "Show fewer" closes the
 	assert.equal(rows(), 5);
 }));
 
-test('T7 assigns only fresh clients on the same port and falls back after expiry', () => withFakeDom(() => {
+test('port topology mounts AP groups, ignores conflicting claims, and restores expired clients', () => withFakeDom(() => {
 	const self = hero(apModel(null));
 	const branch = self.hero.radios.find(b => b.wired);
-	const groups = branch.ssids.map(sn => self.m.wiredHosts.filter(h => h.port === sn.port && !h.behind));
-	const group = groups.find(hosts => hosts.length >= 2);
-	assert.ok(group);
-	const [ap, client] = group;
-	const other = groups.find(hosts => hosts.length && hosts !== group)?.[0];
-	self.t7 = { at: Date.now() / 1000, ap: ap.mac, clients: [client.mac, other?.mac].filter(Boolean) };
+	const port = branch.ssids.find(sn => self.m.wiredHosts.filter(h => h.port === sn.port).length >= 2);
+	const [ap, client] = self.m.wiredHosts.filter(h => h.port === port.port && !h.behind);
+	const otherPort = branch.ssids.find(sn => sn.port !== port.port);
+	assert.ok(otherPort);
+	const second = { mac: '02:00:00:00:00:fe', name: 'Second AP', port: port.port };
+	const secondClient = { mac: '02:00:00:00:00:ff', name: 'Second client', port: port.port };
+	self.m.wiredHosts.push(second, secondClient);
+	const at = Date.now() / 1000;
+	self.apReports = [
+		{ at, ap: ap.mac, clients: [client.mac] },
+		{ at, ap: second.mac, clients: [secondClient.mac] }
+	];
 	self.updateWiredBranch(branch);
-	const port = branch.ssids.find(sn => sn.port === ap.port);
-	assert.equal(port.t7Rows.find('vt-leaf-row').length, 1);
-	assert.equal(port.rows.find('vt-leaf-row').length, group.length - 1);
-	self.t7.at -= 76;
+	assert.equal(port.el.find('vt-port-ap-heading').length, 2);
+	assert.equal(port.el.find('vt-port-ap-rows').flatMap(n => n.find('vt-leaf-row')).length, 2);
+	assert.equal(port.rows.find('vt-leaf-row').filter(n => n.textContent.includes(secondClient.name)).length, 0);
+
+	self.apReports[1].clients.push(client.mac);
 	self.updateWiredBranch(branch);
-	assert.equal(port.t7Rows.find('vt-leaf-row').length, 0);
-	assert.equal(port.rows.find('vt-leaf-row').length, group.length);
+	assert.equal(port.el.find('vt-port-ap-heading').length, 1);
+	self.apReports[1].at -= 76;
+	self.updateWiredBranch(branch);
+	assert.equal(port.el.find('vt-port-ap-heading').length, 1);
+	assert.ok(port.rows.textContent.includes(secondClient.name));
+
+	client.port = otherPort.port;
+	self.updateWiredBranch(branch);
+	assert.equal(port.el.find('vt-port-ap-heading').length, 0);
+	assert.ok(otherPort.rows.textContent.includes(client.name));
+	ap.port = otherPort.port;
+	self.updateWiredBranch(branch);
+	assert.equal(otherPort.el.find('vt-port-ap-heading').length, 1);
+	self.apReports = [];
+	self.updateWiredBranch(branch);
+	assert.equal(otherPort.el.find('vt-port-ap-heading').length, 0);
+	assert.ok(otherPort.rows.textContent.includes(client.name));
 }));

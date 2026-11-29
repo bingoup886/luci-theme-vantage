@@ -524,7 +524,7 @@ function checkPluginSource(src) {
 	assert.match(src, /^const BOARD = '\/etc\/board\.json';$/m);
 	const fsCalls = [ ...src.matchAll(/\b(lsdir|readfile|access)\(([^,)]*)/g) ].map(m => m[1] + '(' + m[2]);
 	assert.ok(fsCalls.length >= 6, 'found the fs calls');
-	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|access\(NET \+ '\/' \+ dev \+ '\/phy80211')$/, c);
+	for (const c of fsCalls) assert.match(c, /^(lsdir\(THERMAL$|readfile\(THERMAL \+ '\/' \+ n \+ '\/(temp|type)'|lsdir\(NET$|readfile\(NET \+ '\/' \+ n \+ '\/brforward'|readfile\(BOARD|readfile\('\/var\/run\/vantage-t7\/clients\.json'|access\(NET \+ '\/' \+ dev \+ '\/phy80211')$/, c);
 	assert.equal([ ...src.matchAll(/\baccess\b/g) ].length, 2, `"access" may appear only on its import and the phy80211 check${REWORD}`);
 	/* each path constant only in its definition and those calls, so no
 	   `let BOARD = ...` can shadow one; board.json read up to BOARD_MAX */
@@ -1399,12 +1399,16 @@ function programFiles(files) {
 	return out;
 }
 
-test('switch counters: of the dashboard\'s and the theme\'s files, the plugin alone starts a program; luci.vantage still starts none', () => {
+test('switch counters: the optional T7 collector and port helper run outside luci.vantage', () => {
 	const files = coreFiles(), found = programFiles(files);
 	assert.ok(files.some(f => f.rel.endsWith('/luci.vantage')) && files.some(f => f.rel.endsWith('/sysauth.ut')), 'found the files');
 	assert.deepEqual(found.starts, [ 'luci-app-vantage/' + PORTS_REL ]);
-	assert.deepEqual(found.libexec, [ 'luci-app-vantage/' + PORTS_REL ]);
+	assert.deepEqual(found.libexec, [ 'luci-app-vantage/' + PORTS_REL, 'luci-app-vantage/root/usr/libexec/vantage-t7' ]);
 	assert.deepEqual(found.shell, [ 'luci-app-vantage/root/etc/uci-defaults/30_luci-app-vantage', 'luci-theme-vantage/root/etc/uci-defaults/30_luci-theme-vantage' ]);
+	const init = files.find(f => f.rel.endsWith('/etc/init.d/vantage-t7')).text;
+	assert.match(init, /\[ -f \/etc\/vantage-t7\.json \] && \[ -x \/usr\/bin\/python3 \] && \[ -x \/usr\/bin\/openssl \] \|\| return 0/);
+	assert.match(init, /procd_set_param command \/usr\/bin\/python3 \/usr\/libexec\/vantage-t7/);
+
 	/* the dashboard's removes the packaged copy of its config that an upgrade leaves, and does nothing else */
 	assert.deepEqual(files.find(f => f.rel.endsWith('/30_luci-app-vantage')).text.split('\n').filter(l => l && !l.startsWith('# ')),
 		[ '#!/bin/sh', 'rm -f /etc/config/vantage-opkg /etc/config/vantage.apk-new', 'exit 0' ]);

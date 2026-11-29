@@ -4949,8 +4949,8 @@ test('port topology mounts AP groups, ignores conflicting claims, and restores e
 	const [ap, client] = self.m.wiredHosts.filter(h => h.port === port.port && !h.behind);
 	const otherPort = branch.ssids.find(sn => sn.port !== port.port);
 	assert.ok(otherPort);
-	const second = { mac: '02:00:00:00:00:fe', name: 'Second AP', port: port.port };
-	const secondClient = { mac: '02:00:00:00:00:ff', name: 'Second client', port: port.port };
+	const second = { mac: '00:00:5e:00:53:fe', name: 'Second AP', port: port.port };
+	const secondClient = { mac: '00:00:5e:00:53:ff', name: 'Second client', port: port.port };
 	self.m.wiredHosts.push(second, secondClient);
 	const at = Date.now() / 1000;
 	self.apReports = [

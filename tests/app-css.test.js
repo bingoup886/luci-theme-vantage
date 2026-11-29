@@ -135,14 +135,14 @@ test('paired access points: their rows, branches and wider nodes only under .vt-
 	const scoped = rules.filter(r => ours.test(r.sel));
 	assert.ok(scoped.length >= 10, 'found the rules');
 	for (const r of scoped)
-		for (const part of r.sel.split(','))
+		for (const part of r.sel.replaceAll(':is(.vt-path-mesh, .vt-port-clients)', '.vt-path-mesh').split(','))
 			assert.match(part, /\.vt-path-(mesh|sib)\b/, `${part.trim()} applies without a paired access point`);
 	/* the SSID nodes keep their 260px unless an access point is paired */
 	const bare = rules.filter(r => r.sel === '.vt-app .vt-branch-ssids .vt-node');
 	assert.deepEqual(bare.map(r => r.body.trim()), [ 'max-width: 260px;', 'max-width: none; align-self: stretch;' ]);
-	assert.ok(!rules.some(r => /340px/.test(r.body) && !/\.vt-path-mesh/.test(r.sel)), 'no 340px node outside');
+	assert.ok(!rules.some(r => /340px/.test(r.body) && !/\.(vt-path-mesh|vt-port-clients)\b/.test(r.sel)), 'no 340px node outside');
 	/* a narrow node (a phone): the address column goes, the name keeps its room */
-	assert.match(css, /@container vtleaf \(max-width: 27em\)\s*\{[^@}]*\}\s*\.vt-app \.vt-path-mesh \.vt-leaf-ip \{ display: none; \}/);
+	assert.match(css, /@container vtleaf \(max-width: 27em\)\s*\{[^@}]*\}\s*\.vt-app :is\(\.vt-path-mesh, \.vt-port-clients\) \.vt-leaf-ip \{ display: none; \}/);
 });
 
 test('a provider tile: a note without a break wraps, and nothing of its body reaches past the tile sideways', () => {

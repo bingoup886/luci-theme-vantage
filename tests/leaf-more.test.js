@@ -92,3 +92,13 @@ test('#154: opened, then the list shrinks to five or fewer: closed again, so whe
 	assert.equal(rows(el), 9);
 	assert.equal(last(el).textContent, 'Show fewer');
 }));
+
+test('wired port rows show every client without an expand control', () => withE(() => {
+	const port = {};
+	view.paintLeaf(port, clients(19), true, true);
+	assert.equal(rows(port), 19);
+	assert.equal(port.kids.length, 19);
+	view.paintLeaf(port, clients(21), true, true);
+	assert.equal(rows(port), 21);
+	assert.equal(port.kids.length, 21);
+}));
